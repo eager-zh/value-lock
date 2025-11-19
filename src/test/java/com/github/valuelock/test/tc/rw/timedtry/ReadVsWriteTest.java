@@ -1,0 +1,62 @@
+package com.github.valuelock.test.tc.rw.timedtry;
+
+import java.util.concurrent.TimeUnit;
+
+import org.junit.Assert;
+import org.junit.Test;
+
+import com.github.valuelock.ReadValueLock;
+import com.github.valuelock.WriteValueLock;
+import com.github.valuelock.test.tc.infra.ReentrantReadWriteValueLockExclusivelyTest;
+
+public class ReadVsWriteTest extends ReentrantReadWriteValueLockExclusivelyTest {
+
+	private ReadValueLock<String> readLock;
+
+	private WriteValueLock<String> writeLock;
+
+	@Override
+	public void initialize() {
+		super.initialize();
+		readLock = valueLock.readLock(VALUE);
+		writeLock = valueLock.writeLock(VALUE);
+	}
+
+	public void thread1() {
+		lock(writeLock);
+		waitForTick(1);
+		try {
+			Thread.sleep(30);
+		} catch (InterruptedException e) {
+			Assert.fail("InterruptedException");
+		}
+		assertExclusiveLocking();
+		unlock(writeLock);
+	}
+
+	public void thread2() {
+		waitForTick(1);
+		try {
+			Assert.assertFalse(super.tryLock(readLock));
+			super.freezeClock();
+			Assert.assertTrue(super.tryLock(readLock, 50L, TimeUnit.MILLISECONDS));
+			assertExclusiveLocking();
+			super.unfreezeClock();
+			unlock(readLock);
+		} catch (InterruptedException e) {
+			Assert.fail("Interruption should not happen");
+		}
+	}
+
+	@Override
+	public void finish() {
+		super.finish();
+		assertTick(1);
+	}
+
+	@Test
+	public void test() throws Throwable {
+		super.test();
+	}
+
+}
